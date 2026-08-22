@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ContextGuard Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen p-8 font-sans">
+  <div class="max-w-4xl mx-auto space-y-6">
+    <header class="border-b border-slate-800 pb-4 flex items-center justify-between">
+      <div>
+        <h1 class="text-3xl font-bold text-indigo-400">🛡️ ContextGuard</h1>
+        <p class="text-slate-400 text-sm mt-1">Autonomous DevSecOps Context & Remediation Agent</p>
+      </div>
+      <span class="bg-indigo-950 text-indigo-300 border border-indigo-700/50 text-xs px-3 py-1 rounded-full font-mono">Azure IaC Engine</span>
+    </header>
+
+    <main class="space-y-6">
+      <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-xl space-y-4">
+        <label class="block text-sm font-medium text-slate-300">Security Finding / Alert</label>
+        <textarea id="findingInput" rows="3" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-slate-200 focus:outline-none focus:border-indigo-500 font-mono text-sm" placeholder="e.g., Checkov flagged public storage account access in test_infrastructure.tf"></textarea>
+        
+        <div class="flex gap-2">
+          <button onclick="investigate()" id="submitBtn" class="bg-indigo-600 hover:bg-indigo-500 font-semibold px-6 py-2.5 rounded-lg transition-colors flex items-center gap-2">
+            <span>Run Investigation</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="loading" class="hidden text-center py-8 text-indigo-400 animate-pulse font-medium">
+        🔍 ContextGuard is reading Azure code files and git logs...
+      </div>
+
+      <div id="results" class="hidden bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-xl space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+          <h2 id="resultTitle" class="text-xl font-bold"></h2>
+          <span id="resultSeverity" class="px-3 py-1 rounded-full text-xs font-extrabold uppercase"></span>
+        </div>
+
+        <div class="space-y-4 text-sm">
+          <div>
+            <span class="text-slate-400 block font-semibold mb-1">File Affected:</span>
+            <code id="resultFile" class="text-indigo-300 bg-slate-900 px-2 py-1 rounded border border-slate-800 font-mono"></code>
+          </div>
+          <div>
+            <span class="text-slate-400 block font-semibold mb-1">Summary:</span>
+            <p id="resultSummary" class="text-slate-300 leading-relaxed"></p>
+          </div>
+          <div>
+            <span class="text-slate-400 block font-semibold mb-1">Root Cause:</span>
+            <p id="resultRootCause" class="text-slate-300 leading-relaxed"></p>
+          </div>
+          <div>
+            <span class="text-slate-400 block font-semibold mb-1">Git History Context:</span>
+            <p id="resultGitContext" class="text-slate-300 font-mono text-xs bg-slate-900 p-3 rounded border border-slate-800"></p>
+          </div>
+          <div>
+            <span class="text-slate-400 block font-semibold mb-1">Suggested Remediation:</span>
+            <pre class="bg-slate-900 p-4 rounded border border-slate-800 overflow-x-auto"><code id="resultPatch" class="text-emerald-400 font-mono text-xs"></code></pre>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    async function investigate() {
+      const finding = document.getElementById('findingInput').value.trim();
+      if (!finding) return alert('Please enter a finding.');
+
+      const btn = document.getElementById('submitBtn');
+      const loading = document.getElementById('loading');
+      const results = document.getElementById('results');
+
+      btn.disabled = true;
+      loading.classList.remove('hidden');
+      results.classList.add('hidden');
+
+      try {
+        const response = await fetch('/api/investigate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ finding })
+        });
+
+        const data = await response.json();
+        const res = data.result;
+
+        document.getElementById('resultTitle').textContent = res.title || 'Security Assessment';
+        document.getElementById('resultFile').textContent = res.file_path || 'N/A';
+        document.getElementById('resultSummary').textContent = res.summary || '';
+        document.getElementById('resultRootCause').textContent = res.root_cause || '';
+        document.getElementById('resultGitContext').textContent = res.git_context || 'N/A';
+        document.getElementById('resultPatch').textContent = res.remediation_patch || '';
+
+        const badge = document.getElementById('resultSeverity');
+        badge.textContent = res.severity || 'UNKNOWN';
+        badge.className = `px-3 py-1 rounded-full text-xs font-extrabold uppercase ${
+          res.severity === 'HIGH' || res.severity === 'CRITICAL' ? 'bg-red-900/60 text-red-300 border border-red-700' : 'bg-yellow-900/60 text-yellow-300 border border-yellow-700'
+        }`;
+
+        results.classList.remove('hidden');
+      } catch (err) {
+        alert('Error investigating finding: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        loading.classList.add('hidden');
+      }
+    }
+  </script>
+</body>
+</html>
