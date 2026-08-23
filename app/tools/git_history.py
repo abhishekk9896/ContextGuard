@@ -1,4 +1,32 @@
 import subprocess
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+
+
+def get_git_log(file_path: str) -> str:
+    """Retrieves recent git commit history for a specific file."""
+    try:
+        result = subprocess.run(
+            ["git", "log", "-n", "5", "--oneline", "--", file_path],
+            cwd=PROJECT_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=10
+        )
+
+        if result.returncode != 0:
+            return f"Error executing git log: {result.stderr.strip() or 'unknown error'}"
+
+        output = result.stdout.strip()
+        if not output:
+            return f"No git log history found for {file_path}."
+
+        return output[:1500]  # Limit for LLM context
+
+    except Exception as e:
+        return f"Error retrieving git history for {file_path}: {str(e)}"
+
 
 GIT_LOG_TOOL = {
     "type": "function",
@@ -17,17 +45,3 @@ GIT_LOG_TOOL = {
         }
     }
 }
-
-
-def get_git_log(file_path: str) -> str:
-    """Executes git log on a file to retrieve the commit history."""
-    try:
-        result = subprocess.run(
-            ["git", "log", "-n", "5", "--oneline", "--", file_path],
-            capture_output=True,
-            text=True,
-            check=True
-        )
-        return result.stdout if result.stdout else f"No git log history found for {file_path}."
-    except Exception as e:
-        return f"Error retrieving git history for {file_path}: {str(e)}"
