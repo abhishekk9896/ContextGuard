@@ -1,8 +1,8 @@
-from fastapi import FastAPI, HTTPException
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
-from pydantic import BaseModel
 from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 load_dotenv()
 
@@ -11,7 +11,7 @@ from app.agent.agent import run_contextguard_agent
 app = FastAPI(
     title="ContextGuard",
     description="Context-aware DevSecOps security agent",
-    version="0.1.0"
+    version="0.1.0",
 )
 
 # Mount static folder
@@ -29,11 +29,7 @@ def read_root():
 
 @app.get("/health")
 def health_check():
-    return {
-        "status": "healthy",
-        "service": "contextguard",
-        "llm_engine": "openrouter"
-    }
+    return {"status": "healthy", "service": "contextguard", "llm_engine": "openrouter"}
 
 
 @app.post("/api/investigate")

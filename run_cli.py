@@ -1,10 +1,15 @@
-import sys
 import json
+import sys
+
 from app.agent.agent import run_contextguard_agent
 
 
 def main():
-    finding = sys.argv[1] if len(sys.argv) > 1 else "Run security scan on test_infrastructure.tf and assess risk."
+    finding = (
+        sys.argv[1]
+        if len(sys.argv) > 1
+        else "Run security scan on test_infrastructure.tf and assess risk."
+    )
     print(f"\n🔍 ContextGuard investigating: '{finding}'\n")
 
     result = run_contextguard_agent(finding)

@@ -1,5 +1,6 @@
-from pydantic import BaseModel, Field
 from typing import Literal
+
+from pydantic import BaseModel, Field
 
 
 class SecurityAssessment(BaseModel):
@@ -9,6 +10,12 @@ class SecurityAssessment(BaseModel):
     title: str = Field(..., description="Short title describing the finding")
     file_path: str = Field(..., description="Path to the file evaluated")
     summary: str = Field(..., description="Brief summary of the security risk")
-    root_cause: str = Field(..., description="Explanation of why the code is vulnerable")
-    git_context: str = Field(..., description="Summary of recent commit history and author context")
-    remediation_patch: str = Field(..., description="Corrected code snippet to resolve the issue")
+    root_cause: str = Field(
+        ..., description="Explanation of why the code is vulnerable"
+    )
+    git_context: str = Field(
+        ..., description="Summary of recent commit history and author context"
+    )
+    remediation_patch: str = Field(
+        ..., description="Corrected code snippet to resolve the issue"
+    )

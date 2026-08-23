@@ -12,11 +12,13 @@ def get_git_log(file_path: str) -> str:
             cwd=PROJECT_ROOT,
             capture_output=True,
             text=True,
-            timeout=10
+            timeout=10,
         )
 
         if result.returncode != 0:
-            return f"Error executing git log: {result.stderr.strip() or 'unknown error'}"
+            return (
+                f"Error executing git log: {result.stderr.strip() or 'unknown error'}"
+            )
 
         output = result.stdout.strip()
         if not output:
@@ -25,7 +27,7 @@ def get_git_log(file_path: str) -> str:
         return output[:1500]  # Limit for LLM context
 
     except Exception as e:
-        return f"Error retrieving git history for {file_path}: {str(e)}"
+        return f"Error retrieving git history for {file_path}: {e!s}"
 
 
 GIT_LOG_TOOL = {
@@ -38,10 +40,10 @@ GIT_LOG_TOOL = {
             "properties": {
                 "file_path": {
                     "type": "string",
-                    "description": "Relative path to the target file in the repository."
+                    "description": "Relative path to the target file in the repository.",
                 }
             },
-            "required": ["file_path"]
-        }
-    }
+            "required": ["file_path"],
+        },
+    },
 }

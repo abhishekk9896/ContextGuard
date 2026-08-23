@@ -41,7 +41,7 @@ def apply_code_patch(file_path: str, new_content: str) -> str:
         return f"Successfully applied patch to '{file_path}'."
 
     except Exception as e:
-        return f"Error applying patch to '{file_path}': {str(e)}"
+        return f"Error applying patch to '{file_path}': {e!s}"
 
 
 PATCH_TOOL = {
@@ -57,14 +57,14 @@ PATCH_TOOL = {
             "properties": {
                 "file_path": {
                     "type": "string",
-                    "description": "Relative path to target file, e.g., 'test_infrastructure.tf'."
+                    "description": "Relative path to target file, e.g., 'test_infrastructure.tf'.",
                 },
                 "new_content": {
                     "type": "string",
-                    "description": "The full updated file content incorporating the security fix."
-                }
+                    "description": "The full updated file content incorporating the security fix.",
+                },
             },
-            "required": ["file_path", "new_content"]
-        }
-    }
+            "required": ["file_path", "new_content"],
+        },
+    },
 }

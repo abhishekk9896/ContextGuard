@@ -1,5 +1,5 @@
-import os
 import json
+import os
 
 
 def get_environment_context() -> str:
@@ -8,7 +8,8 @@ def get_environment_context() -> str:
         "environment": os.getenv("DEPLOYMENT_ENV", "development"),
         "cloud_provider": os.getenv("CLOUD_PROVIDER", "Azure"),
         "compliance_scope": os.getenv("COMPLIANCE_SCOPE", "PCI-DSS-Internal"),
-        "is_production": os.getenv("DEPLOYMENT_ENV", "development").lower() == "production"
+        "is_production": os.getenv("DEPLOYMENT_ENV", "development").lower()
+        == "production",
     }
     return json.dumps(context, indent=2)
 
@@ -18,10 +19,6 @@ ENVIRONMENT_TOOL = {
     "function": {
         "name": "get_environment_context",
         "description": "Retrieves environment context (e.g. development vs production, compliance requirements, cloud provider) to assist in risk prioritization.",
-        "parameters": {
-            "type": "object",
-            "properties": {},
-            "required": []
-        }
-    }
+        "parameters": {"type": "object", "properties": {}, "required": []},
+    },
 }

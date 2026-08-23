@@ -4,7 +4,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
 
-def get_git_diff(file_path: str = None, commit_hash: str = "HEAD~1") -> str:
+def get_git_diff(file_path: str | None = None, commit_hash: str = "HEAD~1") -> str:
     """Retrieves git diff for a specific file or commit to inspect code changes."""
     try:
         # Build git diff command
@@ -13,11 +13,7 @@ def get_git_diff(file_path: str = None, commit_hash: str = "HEAD~1") -> str:
             cmd.extend(["--", file_path])
 
         result = subprocess.run(
-            cmd,
-            cwd=PROJECT_ROOT,
-            capture_output=True,
-            text=True,
-            timeout=10
+            cmd, cwd=PROJECT_ROOT, capture_output=True, text=True, timeout=10
         )
 
         if result.returncode != 0:
@@ -29,7 +25,7 @@ def get_git_diff(file_path: str = None, commit_hash: str = "HEAD~1") -> str:
 
         return output[:2000]  # Limit output length for LLM context limits
     except Exception as e:
-        return f"Error fetching git diff: {str(e)}"
+        return f"Error fetching git diff: {e!s}"
 
 
 # OpenAI Tool Definition
@@ -43,14 +39,14 @@ GIT_DIFF_TOOL = {
             "properties": {
                 "file_path": {
                     "type": "string",
-                    "description": "Optional file path to restrict diff output, e.g., 'test_infrastructure.tf'."
+                    "description": "Optional file path to restrict diff output, e.g., 'test_infrastructure.tf'.",
                 },
                 "commit_hash": {
                     "type": "string",
-                    "description": "Commit reference to compare against, defaults to 'HEAD~1'."
-                }
+                    "description": "Commit reference to compare against, defaults to 'HEAD~1'.",
+                },
             },
-            "required": []
-        }
-    }
+            "required": [],
+        },
+    },
 }
