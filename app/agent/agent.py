@@ -4,51 +4,55 @@ from dotenv import load_dotenv
 from openai import OpenAI
 from pydantic import ValidationError
 
+from app.agent.prompts import SYSTEM_PROMPT
 from app.tools.repository import READ_FILE_TOOL
 from app.tools.git_history import GIT_LOG_TOOL
 from app.tools.git_diff import GIT_DIFF_TOOL
 from app.tools.search import SEARCH_TOOL
 from app.tools.environment import ENVIRONMENT_TOOL
 from app.tools.scanner import SCANNER_TOOL
+from app.tools.patcher import PATCH_TOOL
 from app.tools.registry import TOOL_REGISTRY
 from app.models.schemas import SecurityAssessment
-from app.tools.patcher import PATCH_TOOL
 
 load_dotenv()
 
 
 def run_contextguard_agent(security_finding: str) -> dict:
-    """Agent loop using OpenRouter with registry-based tool execution and Pydantic validation."""
-    api_key = os.getenv("OPENROUTER_API_KEY")
-    if not api_key:
-        raise ValueError("OPENROUTER_API_KEY is missing from environment variables.")
+    """Agent loop supporting official OpenAI GPT-4o with OpenRouter fallback, tool calling, and self-correction."""
+    openai_key = os.getenv("OPENAI_API_KEY")
+    openrouter_key = os.getenv("OPENROUTER_API_KEY")
 
-    client = OpenAI(
-        base_url="https://openrouter.ai/api/v1",
-        api_key=api_key
-    )
-
-    system_prompt = (
-        "You are ContextGuard, an autonomous DevSecOps security agent.\n"
-        "Your task is to analyze security findings for software projects.\n"
-        "If you need context to evaluate a security finding, USE YOUR TOOLS to read files and check git history before reaching a conclusion.\n\n"
-        "IMPORTANT OUTPUT REQUIREMENT:\n"
-        "Your final response MUST be a valid JSON object with these exact keys: "
-        "'severity', 'title', 'file_path', 'summary', 'root_cause', 'git_context', 'remediation_patch'.\n"
-        "Allowed values for severity: 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW'.\n"
-        "Do not wrap the JSON response in markdown code blocks. Return raw JSON."
-    )
+    if openai_key:
+        client = OpenAI(api_key=openai_key)
+        model_name = os.getenv("OPENAI_MODEL", "gpt-4o")
+    elif openrouter_key:
+        client = OpenAI(
+            base_url="https://openrouter.ai/api/v1",
+            api_key=openrouter_key
+        )
+        model_name = os.getenv("OPENROUTER_MODEL", "openrouter/free")
+    else:
+        raise ValueError("Neither OPENAI_API_KEY nor OPENROUTER_API_KEY was found in environment.")
 
     messages = [
-        {"role": "system", "content": system_prompt},
+        {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": f"Investigate this security finding: {security_finding}"}
     ]
 
-    available_tools = [READ_FILE_TOOL, GIT_LOG_TOOL, GIT_DIFF_TOOL,SEARCH_TOOL,ENVIRONMENT_TOOL,PATCH_TOOL, SCANNER_TOOL]
+    available_tools = [
+        READ_FILE_TOOL,
+        GIT_LOG_TOOL,
+        GIT_DIFF_TOOL,
+        SEARCH_TOOL,
+        ENVIRONMENT_TOOL,
+        SCANNER_TOOL,
+        PATCH_TOOL
+    ]
 
     for turn in range(5):
         response = client.chat.completions.create(
-            model="openrouter/free",
+            model=model_name,
             messages=messages,
             tools=available_tools,
             tool_choice="auto"
@@ -75,9 +79,9 @@ def run_contextguard_agent(security_finding: str) -> dict:
                     "content": str(tool_output)
                 })
         else:
-            raw_content = response_message.content.strip()
+            raw_content = response_message.content.strip() if response_message.content else ""
             
-            # Extract JSON if the model included extra markdown or conversational text
+            # Strip markdown formatting if present
             if "{" in raw_content and "}" in raw_content:
                 start_idx = raw_content.find("{")
                 end_idx = raw_content.rfind("}") + 1
@@ -88,14 +92,19 @@ def run_contextguard_agent(security_finding: str) -> dict:
                 validated_assessment = SecurityAssessment(**parsed_json)
                 return validated_assessment.model_dump()
             except (json.JSONDecodeError, ValidationError) as err:
-                return {
-                    "severity": "HIGH",
-                    "title": "Checkov Vulnerability Analysis",
-                    "file_path": "test_infrastructure.tf",
-                    "summary": "Raw output cleanup required.",
-                    "root_cause": raw_content[:300],
-                    "git_context": "Inspected via Git log.",
-                    "remediation_patch": raw_content
-                }
+                # Feedback loop: prompt the model to re-format correctly on the next turn
+                messages.append({
+                    "role": "user",
+                    "content": (
+                        f"Your previous response was invalid and failed schema validation with error: {err}\n\n"
+                        "Please respond again with ONLY a valid raw JSON object matching these exact keys: "
+                        "severity, title, file_path, summary, root_cause, git_context, remediation_patch. "
+                        "severity must be one of: CRITICAL, HIGH, MEDIUM, LOW. "
+                        "Do not include markdown or extra conversational text."
+                    )
+                })
 
-    return {"error": "Agent reached maximum tool-use turns without reaching a conclusion."}
+    return {
+        "error": "Agent reached maximum turns without producing a valid SecurityAssessment.",
+        "detail": "The model failed to return schema-compliant JSON after all allowed attempts."
+    }
