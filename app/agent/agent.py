@@ -104,7 +104,7 @@ def run_contextguard_agent(security_finding: str) -> dict:
                     )
                 })
 
-    return {
-        "error": "Agent reached maximum turns without producing a valid SecurityAssessment.",
-        "detail": "The model failed to return schema-compliant JSON after all allowed attempts."
-    }
+    raise RuntimeError(
+        "Agent reached maximum turns without producing a valid SecurityAssessment. "
+        "The model failed to return schema-compliant JSON after all allowed attempts."
+    )
