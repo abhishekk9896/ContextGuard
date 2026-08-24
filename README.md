@@ -1,133 +1,110 @@
 # ContextGuard 🛡️
 
-**ContextGuard** is an autonomous DevSecOps security agent designed to bridge the gap between static Infrastructure-as-Code (IaC) vulnerability scanning and deep contextual analysis. Built with FastAPI, Python, and LLM tool-calling capabilities, ContextGuard executes automated security scans, traces code lineage through Git history, evaluates environmental compliance constraints, and generates validated remediation patches.
+**ContextGuard** is an autonomous Infrastructure-as-Code (IaC) DevSecOps agent built to analyze, detect, and remediate security misconfigurations in modern cloud infrastructure deployments.
+
+By inspecting Terraform scripts, CloudFormation templates, Kubernetes manifests, and Dockerfiles before they reach production, ContextGuard ensures your cloud architecture remains secure, compliant, and cost-optimized without slowing down developer velocity.
 
 ---
 
-## 🏗️ Architecture & Agentic Workflow
+## 🌟 Core Features
 
-ContextGuard operates on an autonomous multi-turn reasoning loop equipped with dynamic tool calling and Pydantic output validation.
+* **Automated IaC Auditing:** Scans infrastructure definitions (HCL, YAML, JSON) for security risks like public S3 buckets, overly permissive IAM roles, exposed database ports, and unencrypted volumes.
+* **Context-Aware Remediation:** Beyond identifying flaws, ContextGuard analyzes your project's architectural context to generate clean, non-breaking remediation patches and pull requests.
+* **Ephemeral Sandboxed Execution:** Isolates static analysis, script parsing, and scanning tools inside secure, network-restricted containers to prevent unauthorized system access or arbitrary code execution.
+* **Human-in-the-Loop Governance:** Provides clear diff previews and requires explicit developer approval before mutating configuration files or opening production pull requests.
+* **Multi-Agent Interoperability:** Cryptographically authenticates incoming payloads from upstream agents (such as Scope Auditor) to seamlessly fit into multi-agent CI/CD workflows.
+
+---
+
+## 🏗️ How ContextGuard Works
 
 ```text
-               +----------------------------------+
-               |        User / CI/CD Trigger      |
-               +----------------------------------+
-                                |
-                                v
-               +----------------------------------+
-               |     ContextGuard Agent Loop      |
-               |         (FastAPI Core)           |
-               +----------------------------------+
-                                |
-     +--------------------------+--------------------------+
-     |                          |                          |
-     v                          v                          v
-+------------------+   +------------------+   +------------------+
-| Security Scanner |   | Repository Tools |   | Env & Remediation|
-| (Checkov Scan)   |   | (Read, Git Log,  |   | (Env Context,    |
-|                  |   | Diff, Search)    |   | Apply Patch)     |
-+------------------+   +------------------+   +------------------+
-     |                          |                          |
-     +--------------------------+--------------------------+
-                                |
-                                v
-               +----------------------------------+
-               | Pydantic Validation & Reporting  |
-               | (Structured Security Assessment) |
-               +----------------------------------+
-Agent Reasoning Flow
-Trigger: A finding is submitted via the Web Dashboard or CI/CD Pipeline.
+                  [ Infrastructure Manifests / Pull Request ]
+                                      │
+                                      ▼
+                      ┌───────────────┴───────────────┐
+                      │    1. Input Parsing & Clean   │
+                      └───────────────┬───────────────┘
+                                      │
+                                      ▼
+                      ┌───────────────┴───────────────┐
+                      │  2. Sandboxed Scan & Analysis │
+                      └───────────────┬───────────────┘
+                                      │
+                                      ▼
+                      ┌───────────────┴───────────────┐
+                      │ 3. Remediation & Diff Generation│
+                      └───────────────┬───────────────┘
+                                      │
+                                      ▼
+                      ┌───────────────┴───────────────┐
+                      │   4. Human Approval Gate     │
+                      └───────────────┬───────────────┘
+                                      │
+                                      ▼
+                      [ Secure Remediation Patch / PR ]
 
-Scan & Locate: The agent triggers run_security_scan (Checkov) to detect IaC misconfigurations in Terraform (.tf) or Bicep (.bicep) files.
 
-Contextual Inspection: The agent dynamically calls read_file, get_git_log, get_git_diff, and search_repository to trace who changed the code, when, and where similar patterns exist.
+## 🚀 Quick Start
 
-Environment Awareness: It calls get_environment_context to evaluate deployment scope (e.g., Development vs. Production, PCI-DSS compliance).
+### 1. Installation
 
-Remediation & Validation: The agent drafts an exact code fix, optionally invokes apply_code_patch, and formats the final output against a strict SecurityAssessment schema.
+Clone the repository and install the project in editable mode[cite: 1]:
 
-🛠️ Key Capabilities & Tool Suite
-Dynamic Tool Registry: Centralized tool execution routing for strict execution bounds.
-
-Repository Path Isolation: Built-in pathlib.Path root-boundary checks to prevent directory traversal vulnerabilities.
-
-Structured Response Schema: Enforced Pydantic parsing ensuring zero hallucinated response structures.
-
-Headless CI/CD & CLI Integration: Automated execution suitable for Pull Request gates.
-
-Agent Senses (Tools)
-
-run_security_scan: Programmatically executes Checkov and returns compact JSON findings.
-
-read_file: Safely reads target file content within root boundary.
-
-get_git_log & get_git_diff: Traces commit history, author metadata, and change diffs.
-
-search_repository: Performs keyword and pattern searches across the codebase.
-
-get_environment_context: Retrieves deployment tier and regulatory requirements.
-
-apply_code_patch: Applies verified security fixes directly to source code.
-
-💻 Tech Stack
-Backend: Python 3.10+, FastAPI, Uvicorn
-
-AI & Agentic Loop: OpenAI GPT-4o API / OpenRouter API (Tool Calling / Function Calling)
-
-Data Validation: Pydantic v2
-
-Security Scanner: Checkov Static Analysis Engine
-
-Version Control & CI/CD: Git, GitHub Actions
-
-Containerization: Docker
-
-🚀 Quickstart Guide
-1. Prerequisites & Installation
-Clone the repository and set up a virtual environment:
-
-Bash
+```bash
 git clone [https://github.com/abhishekk9896/ContextGuard.git](https://github.com/abhishekk9896/ContextGuard.git)
 cd ContextGuard
+pip install -e .
+```[cite: 1]
 
-python -m venv venv
-# On Windows:
-venv\Scripts\activate
-# On Linux/macOS:
-source venv/bin/activate
+### 2. Environment Setup
 
-pip install -r requirements.txt checkov
-2. Environment Configuration
-Create a .env file in the root directory:
+Configure short-lived task tokens and inter-agent secret keys[cite: 1]:
 
-Code snippet
-OPENAI_API_KEY=sk-proj-your-openai-key
-DEPLOYMENT_ENV=production
-CLOUD_PROVIDER=Azure
-COMPLIANCE_SCOPE=PCI-DSS-Internal
-3. Running the Application
-Option A: Web Dashboard (FastAPI)
+```bash
+# Task-scoped read token for repository inspection
+export GITHUB_READ_ONLY_TOKEN="your_scoped_read_token"
 
-Bash
-uvicorn app.main:app --reload
-Navigate to http://127.0.0.1:8000 to interact with the security dashboard.
+# Shared HMAC secret key for inter-agent payload verification
+export AGENT_INTERCOMM_SECRET="your_shared_hmac_secret"
+```[cite: 1]
 
-Option B: Headless CLI Mode
+### 3. Running an Audit
 
-Bash
-python run_cli.py "Run security scan on test_infrastructure.tf and assess public storage risk"
-🔄 CI/CD Integration
-ContextGuard includes a pre-configured GitHub Actions workflow (.github/workflows/contextguard.yml) that triggers on Pull Requests to main. It automatically scans modified infrastructure files, evaluates risk against project standards, and reports structured security findings directly within CI runs.
+Audit the current IaC directory for security misconfigurations[cite: 1]:
 
-📦 Docker Deployment
-Build and run ContextGuard using Docker:
+```bash
+context-guard scan --path ./terraform
+```[cite: 1]
 
-Bash
-docker build -t contextguard:latest .
-docker run -d -p 8000:8000 --env-file .env contextguard:latest
-🔮 Future Roadmap
-Automated PR Creation: Enable the agent to open automated Pull Requests containing applied patch branches directly on GitHub.
+---
 
-Multi-Scanner Synthesis: Expand scanner integrations to support Trivy, Semgrep, and Kubeaudit alongside Checkov.
+## 📋 CLI Usage Summary
 
-Graph-Based Code Mapping: Incorporate Dependency Graph parsing to evaluate cross-resource cascading risk.
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--path` | `-p` | `.` | Directory path containing IaC files to scan |
+| `--sandbox` | `-s` | `true` | Enforce isolated Docker execution container |
+| `--auto-approve` | `-a` | `false` | Bypass HITL gate (intended for automated CI environments) |[cite: 1]
+
+---
+
+## 📂 Project Structure
+
+```text
+ContextGuard/
+├── contextguard/
+│   ├── sandbox/         # ASI05: Air-gapped container execution engine
+│   ├── security/        # OWASP ASI & LLM Top 10 security guardrails
+│   └── main.py          # Core LangGraph agent loop & CLI entrypoint
+├── sample_iac/          # Target Terraform/K8s manifests for local testing
+├── tests/               # Pytest red-teaming & security unit test suite
+├── pyproject.toml       # Package definition & CLI scripts
+└── README.md            # System documentation
+```[cite: 1]
+
+---
+
+## 📄 License
+
+Distributed under the MIT License. See `LICENSE` for more information.[cite: 1]                           
